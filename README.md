@@ -1,23 +1,32 @@
-# B_final 复现说明
+# 张颖｜中药处方推荐课程设计
 
-只复现冻结候选特征之后的排序及提交生成。需要 Python 3.12、NumPy 及官方数据目录。请在本文件所在目录运行以下 PowerShell 命令。
+根据候选特征、分组投票和频次统计，重新计算模型 A 与 B_final 的 Top-5 推荐结果。
 
-~~~powershell
-python -m pip install numpy
-python replay.py "./data"
-~~~
+## 快速验证
 
-换电脑时将最后一个参数改为包含 user_features.csv、train_interactions.csv 和 test.csv 的目录。脚本按原历史格式写入本目录的 A.csv 和 B_final.csv，重复运行会覆盖这两个生成文件。请勿使用 python -O，以免跳过断言。
+1. 点击 **Code → Download ZIP** 并解压。
+2. 在含有 `replay.py` 的文件夹打开终端，使用 Python 3.10 或更高版本运行以下命令。无需安装第三方库。
 
-- features.npz 保存基础排序、36个候选、保护条件和修正信号，来自 result_robust73/test.npz。
-- order.npy 保存基础集合原有的五个位置的排列，使未修改记录沿用 V53S 的序列化顺序。它不改变入选集合。
-- votes.npz 保存五次分组重估的投票与提案，来自 result_stability81/test.npz。脚本独立重算候选集合并比对。
-- metrics_vs_A.csv 为历史离线实验表。official 为逐记录均值，dedup 为去重加权均值。主汇总 all 不包括 stress 和 stress80。
-- 原项目上游实现包括 learn73.py、baseline73.py、experts74.py、release74.py、backoff73.py、stability81.py、review81.py、robustB.py 与 final81.py。此目录不含完整上游训练依赖。
+```bash
+python replay.py
+```
 
-预期输出依次为 A 的摘要、71 26 6 和 B_final 的摘要。三项数字分别代表改动记录数、不同症状数和单个症状最多影响的记录数。
+Windows 也可直接双击 `verify.cmd`。
 
-B_final.csv 应有6,753条数据行，SHA-256 为 fd19ef99f1f5bb63e2a00332885d2a80e65a20bb548826cd1476a515dd151884。平台提交时使用文件名 submission.csv。平台测试标签不公开，无法在本地重算平台分数。
+## 验证结果
 
-本私有仓库仅供课程评审核验。缓存包含可还原预测结果的数据，课程禁止向其他同学共享预测和代码。请按课程要求控制教师访问权限，不要公开发布缓存、预测文件或课程数据。
+程序在 `output` 文件夹生成 `A.csv` 和 `B_final.csv`，逐一核对历史提交的 SHA-256。最后一行显示以下内容即表示通过。
 
+```text
+PASS | 6753 rows | 5 herbs each | 71 changes | 26 groups | max 6
+```
+
+每条记录推荐 5 味不同的中药。相较于 A，B_final 调整了 71 条记录，涉及 26 种症状，单种症状最多影响 6 条记录。
+
+## 方法
+
+- 多症状记录采用局部残差与多尺度残差融合排序。
+- 单症状记录根据稳健先验及近远邻差异校正候选分数。五组投票中至少三组一致，且原始频次、去重频次均支持换入药时，接受单味替换。
+- 平台 F1@5 为 A 0.19283059219843737，B_final 0.19284188913149455。
+
+项目保留了候选特征、排序顺序、投票和汇总统计。可选脚本 `build_counts.py` 用于从赛题数据重新计算汇总统计，快速验证无需运行此脚本。
