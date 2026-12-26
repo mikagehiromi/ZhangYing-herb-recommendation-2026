@@ -1,0 +1,6 @@
+*.csv
+!metrics_vs_A.csv
+data/
+__pycache__/
+.env
+.venv/
